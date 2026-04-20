@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: #0d1117;
+}
+
+body {
+  font-family: var(--font-body), "IBM Plex Mono", monospace;
+  color: #e2e8f0;
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(56, 189, 248, 0.12), transparent 30%),
+    radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.16), transparent 34%),
+    radial-gradient(circle at 70% 80%, rgba(20, 184, 166, 0.12), transparent 35%);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading), "Space Grotesk", sans-serif;
+}
+
+::selection {
+  background: rgba(56, 189, 248, 0.4);
+  color: #f8fafc;
+}
