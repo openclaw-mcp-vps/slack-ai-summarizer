@@ -1,219 +1,203 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Clock3,
-  MessageSquareText,
-  ShieldCheck,
-  Target,
-  Users
-} from "lucide-react";
+import { ArrowRight, BadgeCheck, Clock3, ShieldCheck, Zap } from "lucide-react";
 
-import { SlackConnectButton } from "@/components/slack-connect-button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { PricingCard } from "@/components/PricingCard";
 
 const faqs = [
   {
-    question: "How does the summary stay accurate?",
+    question: "How does the digest decide what matters?",
     answer:
-      "The digest is generated directly from the previous day's channel messages, then formatted into decisions, owner-tagged action items, and blockers. You always see the source channel and message count analyzed."
+      "The model receives yesterday's channel transcript with author and channel context. It extracts concrete decisions, owner-tagged action items, and blockers while filtering out casual chatter.",
   },
   {
-    question: "What channel gets the digest?",
+    question: "Does this require users to change how they write in Slack?",
     answer:
-      "By default it posts to #general as a thread at 8:00 AM every morning. You can change the summary channel later if needed."
+      "No. The summarizer works on existing conversation patterns. Teams get better output if owners and due dates are mentioned clearly, but no template is required.",
   },
   {
-    question: "Do we need users to change how they work in Slack?",
+    question: "What is posted every morning?",
     answer:
-      "No process change required. Your team keeps chatting normally; the app condenses what already happened into a manager brief."
+      "At 8:00 AM, the bot creates a thread in #general: a five-bullet executive brief in the parent message, then thread replies for decisions, owner-specific action items, and blockers.",
   },
   {
-    question: "How quickly can a team start seeing value?",
+    question: "Can I run the digest manually?",
     answer:
-      "Most teams are live in under 5 minutes: connect Slack, complete checkout, and the next 8:00 AM digest appears automatically."
-  }
+      "Yes. The dashboard has a one-click manual run for yesterday's digest and stores a history of generated reports.",
+  },
 ];
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 pb-20 pt-10 sm:px-8 lg:px-12">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-300">
-          <div className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-          Slack AI Summarizer
-        </div>
-        <Link
-          className="text-sm font-medium text-slate-300 transition-colors hover:text-white"
-          href="/pricing"
-        >
-          Pricing
-        </Link>
+    <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-8 lg:px-10">
+      <header className="mb-16 flex items-center justify-between">
+        <p className="text-sm font-semibold tracking-wide text-[#58a6ff]">Slack AI Summarizer</p>
+        <nav className="flex items-center gap-5 text-sm text-[#8b949e]">
+          <a href="#problem" className="hover:text-white">
+            Problem
+          </a>
+          <a href="#solution" className="hover:text-white">
+            Solution
+          </a>
+          <a href="#pricing" className="hover:text-white">
+            Pricing
+          </a>
+          <Link href="/unlock" className="rounded-md border border-[#30363d] px-3 py-1.5 text-[#c9d1d9] hover:bg-[#161b22]">
+            Unlock
+          </Link>
+        </nav>
       </header>
 
-      <section className="mt-14 grid items-start gap-10 lg:grid-cols-[1.2fr_1fr]">
+      <section className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
         <div className="space-y-6">
-          <Badge className="border-sky-500/40 bg-sky-500/15 text-sky-200">
-            Daily Slack digest for engineering managers
-          </Badge>
-          <h1 className="text-4xl leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
-            Skip 500-message catchups.
-            <br />
-            Read 5 bullets at 8:00 AM.
-          </h1>
-          <p className="max-w-2xl text-base text-slate-300 sm:text-lg">
-            Slack AI Summarizer scans yesterday's channel activity and posts a manager-ready thread in
-            #general with key decisions, owner-by-owner action items, and blockers raised. Teams recover
-            45+ minutes every morning.
+          <p className="inline-flex rounded-full border border-[#30363d] bg-[#161b22] px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#8b949e]">
+            Daily Slack Distillation For Engineering Leads
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <SlackConnectButton label="Connect Slack and Start" />
-            <Link
-              className="inline-flex items-center justify-center rounded-md border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800"
-              href="/dashboard"
+          <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
+            Start every morning with the 5 bullets that actually matter.
+          </h1>
+          <p className="max-w-2xl text-lg leading-relaxed text-[#8b949e]">
+            Slack AI Summarizer scans yesterday&apos;s channel activity, extracts key decisions, groups action items by
+            owner, flags blockers, and posts a structured digest thread in <span className="text-white">#general</span>
+            {' '}at 8:00 AM.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK!}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-md bg-[#238636] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#2ea043]"
             >
-              Open Dashboard
+              Start For $15/mo
+              <ArrowRight className="h-4 w-4" />
+            </a>
+            <Link
+              href="/unlock"
+              className="inline-flex items-center rounded-md border border-[#30363d] px-5 py-3 text-sm font-medium text-[#c9d1d9] hover:bg-[#161b22]"
+            >
+              I already purchased
             </Link>
+          </div>
+          <div className="grid gap-3 text-sm text-[#8b949e] sm:grid-cols-3">
+            <div className="rounded-lg border border-[#30363d] bg-[#161b22]/80 p-3">
+              <p className="font-semibold text-white">500+ msgs/day</p>
+              <p>Compressed to one digest thread</p>
+            </div>
+            <div className="rounded-lg border border-[#30363d] bg-[#161b22]/80 p-3">
+              <p className="font-semibold text-white">45 min saved</p>
+              <p>Per lead every morning</p>
+            </div>
+            <div className="rounded-lg border border-[#30363d] bg-[#161b22]/80 p-3">
+              <p className="font-semibold text-white">8:00 AM post</p>
+              <p>Consistent daily delivery</p>
+            </div>
           </div>
         </div>
 
-        <Card className="overflow-hidden border-slate-700/80 bg-slate-900/65">
-          <CardHeader>
-            <CardTitle>Yesterday at a glance</CardTitle>
-            <CardDescription>Posted automatically as a thread in #general at 8:00 AM.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm text-slate-200">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <p className="font-semibold text-slate-100">Key decisions</p>
-              <ul className="mt-2 space-y-2 text-slate-300">
-                <li>- Deploy freeze starts Thursday to stabilize incident alerts.</li>
-                <li>- Mobile push reliability fix promoted from beta to production.</li>
-              </ul>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <p className="font-semibold text-slate-100">Action items by owner</p>
-              <ul className="mt-2 space-y-2 text-slate-300">
-                <li>- Priya: finalize on-call handoff template before standup.</li>
-                <li>- Marco: run query plan audit for checkout latency spike.</li>
-              </ul>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <p className="font-semibold text-slate-100">Blockers raised</p>
-              <ul className="mt-2 space-y-2 text-slate-300">
-                <li>- CI queue saturation delaying backend merges by ~2 hours.</li>
-              </ul>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="rounded-2xl border border-[#30363d] bg-[#161b22]/70 p-5 shadow-xl shadow-black/30">
+          <p className="mb-3 text-xs uppercase tracking-wide text-[#8b949e]">Example digest thread</p>
+          <div className="space-y-3 rounded-xl border border-[#30363d] bg-[#0d1117] p-4 text-sm">
+            <p className="font-semibold text-white">Daily Digest (Apr 21)</p>
+            <p>• API gateway cutover approved for Wednesday release window.</p>
+            <p>• Mobile crash hotfix passed QA and is queued for App Store submit.</p>
+            <p>• Infra cost spike traced to image-processing workers running without autoscaling caps.</p>
+            <p>• Customer onboarding pilot unblocked after SSO role mapping patch merged.</p>
+            <p>• Security review requires one additional audit log endpoint before sign-off.</p>
+          </div>
+          <div className="mt-4 space-y-2 text-xs text-[#8b949e]">
+            <p>
+              <span className="text-white">Thread reply 1:</span> decisions
+            </p>
+            <p>
+              <span className="text-white">Thread reply 2:</span> action items grouped by owner
+            </p>
+            <p>
+              <span className="text-white">Thread reply 3:</span> blockers raised
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section className="mt-16 grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MessageSquareText className="h-4 w-4 text-sky-300" />
-              The problem
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-300">
-            Managers in remote teams lose focus scanning high-volume threads just to find what changed,
-            who owns what, and where work is blocked.
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Target className="h-4 w-4 text-teal-300" />
-              The solution
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-300">
-            One daily AI digest thread: decisions, concrete owner-tagged next steps, blockers. Read in
-            under two minutes before standup.
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Clock3 className="h-4 w-4 text-cyan-300" />
-              The outcome
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-300">
-            Teams reclaim around 45 manager minutes each morning and reduce missed commitments because
-            action ownership is explicit.
-          </CardContent>
-        </Card>
+      <section id="problem" className="mt-24 grid gap-6 lg:grid-cols-3">
+        <article className="rounded-xl border border-[#30363d] bg-[#161b22]/70 p-6">
+          <Clock3 className="mb-4 h-5 w-5 text-[#58a6ff]" />
+          <h2 className="mb-2 text-xl font-semibold text-white">Signal is buried</h2>
+          <p className="text-sm leading-relaxed text-[#8b949e]">
+            Remote teams generate hundreds of Slack messages across channels. Critical decisions disappear inside long
+            threads and context switching burns leadership time.
+          </p>
+        </article>
+        <article className="rounded-xl border border-[#30363d] bg-[#161b22]/70 p-6">
+          <Zap className="mb-4 h-5 w-5 text-[#2ea043]" />
+          <h2 className="mb-2 text-xl font-semibold text-white">Standups miss blockers</h2>
+          <p className="text-sm leading-relaxed text-[#8b949e]">
+            Blockers get mentioned inline and then forgotten. Teams lose a full day waiting because nobody had a
+            single source of unresolved issues and owners.
+          </p>
+        </article>
+        <article className="rounded-xl border border-[#30363d] bg-[#161b22]/70 p-6">
+          <ShieldCheck className="mb-4 h-5 w-5 text-[#f2cc60]" />
+          <h2 className="mb-2 text-xl font-semibold text-white">Leads need receipts</h2>
+          <p className="text-sm leading-relaxed text-[#8b949e]">
+            Summaries without evidence are risky. This workflow keeps the source channels and timestamps in the same
+            thread so teams can validate what was distilled.
+          </p>
+        </article>
       </section>
 
-      <section className="mt-16 grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Users className="h-5 w-5 text-sky-300" />
-              Built for 10-50 person remote engineering teams
-            </CardTitle>
-            <CardDescription>
-              Ideal buyer: engineering managers and leads who need faster situational awareness.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-slate-300">
-            <p className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-              Summarizes channel activity into an executive-friendly brief.
+      <section id="solution" className="mt-24 rounded-2xl border border-[#30363d] bg-[#161b22]/75 p-8">
+        <h2 className="text-3xl font-bold text-white">What you get after connecting Slack</h2>
+        <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <div className="rounded-lg border border-[#30363d] bg-[#0d1117] p-5">
+            <BadgeCheck className="mb-3 h-5 w-5 text-[#58a6ff]" />
+            <h3 className="mb-2 text-lg font-semibold text-white">Automatic daily digest thread</h3>
+            <p className="text-sm text-[#8b949e]">
+              The app pulls yesterday&apos;s channel history and posts at 8:00 AM in #general, so the first thing your
+              team sees is aligned context.
             </p>
-            <p className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-              Extracts owner-level action items so follow-ups are visible.
+          </div>
+          <div className="rounded-lg border border-[#30363d] bg-[#0d1117] p-5">
+            <BadgeCheck className="mb-3 h-5 w-5 text-[#2ea043]" />
+            <h3 className="mb-2 text-lg font-semibold text-white">Actions grouped by owner</h3>
+            <p className="text-sm text-[#8b949e]">
+              Action items are organized per person, making follow-up explicit and reducing project drift across
+              distributed teams.
             </p>
-            <p className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-              Surfaces blockers early, before they hit sprint commitments.
+          </div>
+          <div className="rounded-lg border border-[#30363d] bg-[#0d1117] p-5">
+            <BadgeCheck className="mb-3 h-5 w-5 text-[#f2cc60]" />
+            <h3 className="mb-2 text-lg font-semibold text-white">Blockers surfaced early</h3>
+            <p className="text-sm text-[#8b949e]">
+              The digest includes blockers that were raised in-thread so managers can reassign support before standup.
             </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <ShieldCheck className="h-5 w-5 text-cyan-300" />
-              Pricing
-            </CardTitle>
-            <CardDescription>Simple workspace pricing with no user-seat math.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <p className="text-4xl font-bold tracking-tight text-white">$15</p>
-              <p className="text-sm text-slate-400">per workspace / month</p>
-            </div>
-            <Link
-              className="inline-flex items-center gap-2 text-sm font-semibold text-sky-300 transition-colors hover:text-sky-200"
-              href="/pricing"
-            >
-              View checkout details
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="rounded-lg border border-[#30363d] bg-[#0d1117] p-5">
+            <BadgeCheck className="mb-3 h-5 w-5 text-[#d29922]" />
+            <h3 className="mb-2 text-lg font-semibold text-white">Manual reruns from dashboard</h3>
+            <p className="text-sm text-[#8b949e]">
+              Need an updated readout before planning? Trigger yesterday&apos;s digest on demand from your private
+              dashboard.
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section className="mt-16">
-        <h2 className="text-2xl font-semibold text-white">FAQ</h2>
-        <div className="mt-4 grid gap-4">
-          {faqs.map((faq) => (
-            <Card key={faq.question}>
-              <CardHeader>
-                <CardTitle className="text-base">{faq.question}</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0 text-sm text-slate-300">{faq.answer}</CardContent>
-            </Card>
+      <section id="pricing" className="mt-24 space-y-6">
+        <h2 className="text-center text-3xl font-bold text-white">Straightforward pricing</h2>
+        <p className="mx-auto max-w-2xl text-center text-[#8b949e]">
+          One workspace plan for engineering teams with 10-50 people. Fixed monthly pricing, immediate ROI in daily
+          leadership time.
+        </p>
+        <PricingCard />
+      </section>
+
+      <section className="mt-24">
+        <h2 className="mb-6 text-3xl font-bold text-white">FAQ</h2>
+        <div className="space-y-4">
+          {faqs.map((item) => (
+            <article key={item.question} className="rounded-lg border border-[#30363d] bg-[#161b22]/70 p-5">
+              <h3 className="mb-2 text-lg font-semibold text-white">{item.question}</h3>
+              <p className="text-sm leading-relaxed text-[#8b949e]">{item.answer}</p>
+            </article>
           ))}
         </div>
       </section>

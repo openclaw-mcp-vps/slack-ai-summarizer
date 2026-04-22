@@ -1,92 +1,68 @@
 # Slack AI Summarizer
 
-Slack AI Summarizer posts a daily thread in `#general` at 8:00 AM with:
-- Key decisions from yesterday
-- Action items grouped by owner
-- Blockers raised by the team
+Slack AI Summarizer is a Next.js 15 App Router product that connects to Slack, summarizes yesterday's channel activity with OpenAI, and posts a daily digest thread in `#general` at 8:00 AM.
 
-It is built with Next.js 15 App Router, Slack OAuth, OpenAI summarization, Lemon Squeezy billing, and a cookie-based paywall.
+## Core workflow
 
-## Local setup
+1. User purchases via Stripe Payment Link from landing page.
+2. Stripe webhook records paid billing email.
+3. User unlocks dashboard with billing email (cookie-based access).
+4. User connects Slack workspace through OAuth.
+5. Daily cron calls `/api/cron/daily-digest`, which:
+   - pulls yesterday's channel messages,
+   - extracts decisions/action items/blockers with OpenAI,
+   - posts a parent digest + thread replies in Slack,
+   - stores digest history locally.
 
-1. Install dependencies:
+## Tech stack
+
+- Next.js 15 App Router + TypeScript
+- Tailwind CSS v4
+- shadcn-style UI components in `components/ui`
+- Slack API (`@slack/web-api`)
+- OpenAI API (`openai`)
+- Stripe webhook signature verification (custom, no Stripe SDK)
+- Filesystem JSON persistence in `.data/store.json`
+
+## Environment variables
+
+Copy `.env.example` to `.env.local` and configure:
+
+- `NEXT_PUBLIC_STRIPE_PAYMENT_LINK`
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `SLACK_CLIENT_ID`
+- `SLACK_CLIENT_SECRET`
+- `SLACK_REDIRECT_URI`
+- `SLACK_SIGNING_SECRET`
+- `OPENAI_API_KEY`
+- `CRON_SECRET`
+- `ACCESS_COOKIE_SECRET`
+
+## Local development
 
 ```bash
 npm install
-```
-
-2. Copy env template and fill values:
-
-```bash
-cp .env.example .env
-```
-
-3. Run development server:
-
-```bash
 npm run dev
 ```
 
-4. Run production build:
+## Production build
 
 ```bash
 npm run build
 npm run start
 ```
 
-## Required environment variables
+## API routes
 
-- `NEXT_PUBLIC_LEMON_SQUEEZY_STORE_ID`
-- `NEXT_PUBLIC_LEMON_SQUEEZY_PRODUCT_ID`
-- `LEMON_SQUEEZY_WEBHOOK_SECRET`
+- `GET /api/health` -> `{ "status": "ok" }`
+- `GET /api/auth/slack` -> Slack OAuth start/callback
+- `POST /api/webhooks/slack` -> Slack events webhook
+- `GET|POST /api/cron/daily-digest` -> digest generation job
+- `POST /api/payments/webhook` -> Stripe webhook ingestion
+- `POST /api/payments/claim` -> unlock access cookie via paid email
+- `POST /api/auth/logout` -> clear access cookies
 
-## Additional integration variables
+## Scheduling at 8:00 AM
 
-- `NEXT_PUBLIC_APP_URL`
-- `SLACK_CLIENT_ID`
-- `SLACK_CLIENT_SECRET`
-- `SLACK_SIGNING_SECRET`
-- `OPENAI_API_KEY`
-- `OPENAI_MODEL`
-- `CRON_SECRET`
-- `SUMMARY_TIMEZONE`
-- `PAYWALL_COOKIE_SECRET`
-- `DATABASE_PATH`
-
-## Slack app setup
-
-Configure your Slack app with:
-- OAuth redirect URL: `https://your-domain.com/api/slack/oauth`
-- Event request URL: `https://your-domain.com/api/slack/webhook`
-- Bot token scopes:
-  - `channels:history`
-  - `channels:read`
-  - `chat:write`
-  - `groups:history`
-  - `groups:read`
-  - `im:history`
-  - `mpim:history`
-  - `team:read`
-  - `users:read`
-
-## Billing flow
-
-1. User connects Slack workspace.
-2. User opens `/pricing` and starts Lemon checkout.
-3. Lemon webhook (`/api/lemonsqueezy/webhook`) marks workspace as active.
-4. User clicks "Unlock Dashboard" to set a signed access cookie.
-
-## Daily digest trigger
-
-- Primary path: call `POST /api/cron/daily-summary` from your scheduler at 8:00 AM.
-- Optional local scheduler: `instrumentation.ts` starts a `node-cron` job in Node runtime.
-
-When `CRON_SECRET` is set, send:
-
-```http
-Authorization: Bearer <CRON_SECRET>
-```
-
-## Health check
-
-- `GET /api/health` returns `{ "status": "ok" }`
+Call `GET /api/cron/daily-digest` daily at 8:00 AM from your scheduler (Vercel Cron, GitHub Actions, or any external cron service) and pass `Authorization: Bearer <CRON_SECRET>`.

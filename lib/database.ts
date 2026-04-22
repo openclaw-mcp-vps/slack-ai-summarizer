@@ -1,185 +1,239 @@
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-const defaultPath = path.join(process.cwd(), ".data", "database.json");
-
-export interface WorkspaceRecord {
+export type SlackWorkspace = {
   teamId: string;
   teamName: string;
-  teamDomain: string;
   accessToken: string;
   botUserId: string;
-  summaryChannelId: string;
+  scope: string;
+  digestChannelId: string;
+  digestChannelName: string;
   installedAt: string;
-  updatedAt: string;
-}
+  billingEmail?: string;
+};
 
-export interface PurchaseRecord {
-  teamId: string;
-  orderId: string;
-  customerEmail: string;
-  status: "active" | "inactive";
-  updatedAt: string;
-}
+export type DigestActionItem = {
+  owner: string;
+  item: string;
+  dueDate?: string;
+};
 
-export interface DigestRecord {
+export type DigestRecord = {
+  id: string;
   teamId: string;
   date: string;
-  sourceMessageCount: number;
-  postedChannelId: string;
-  postedThreadTs: string;
-  headline: string;
+  summary: string[];
   decisions: string[];
   blockers: string[];
-  actionItems: Array<{
-    owner: string;
-    task: string;
-    due: string | null;
-  }>;
+  actionItems: DigestActionItem[];
+  sourceMessageCount: number;
+  postedChannelId: string;
+  postedChannelName: string;
+  postedThreadTs: string;
   createdAt: string;
-}
+};
 
-interface DatabaseSchema {
-  workspaces: WorkspaceRecord[];
-  purchases: PurchaseRecord[];
+export type PurchaseRecord = {
+  id: string;
+  email: string;
+  stripeEventId: string;
+  paidAt: string;
+  workspaceTeamId?: string;
+};
+
+export type SlackEventRecord = {
+  id: string;
+  type: string;
+  teamId?: string;
+  createdAt: string;
+  body: Record<string, unknown>;
+};
+
+type StorageFile = {
+  workspaces: SlackWorkspace[];
   digests: DigestRecord[];
-}
+  purchases: PurchaseRecord[];
+  slackEvents: SlackEventRecord[];
+};
 
-async function ensureDatabaseFile() {
-  const dbPath = process.env.DATABASE_PATH ?? defaultPath;
-  const dbDir = path.dirname(dbPath);
+const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_FILE = path.join(DATA_DIR, "store.json");
+const EMPTY_STORE: StorageFile = {
+  workspaces: [],
+  digests: [],
+  purchases: [],
+  slackEvents: [],
+};
 
-  await fs.mkdir(dbDir, { recursive: true });
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+async function ensureStoreFile() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
 
   try {
-    await fs.access(dbPath);
+    await fs.access(DATA_FILE);
   } catch {
-    const seed: DatabaseSchema = {
-      workspaces: [],
-      purchases: [],
-      digests: []
-    };
-    await fs.writeFile(dbPath, JSON.stringify(seed, null, 2), "utf8");
+    await fs.writeFile(DATA_FILE, JSON.stringify(EMPTY_STORE, null, 2), "utf8");
   }
-
-  return dbPath;
 }
 
-async function readDatabase(): Promise<DatabaseSchema> {
-  const dbPath = await ensureDatabaseFile();
-  const file = await fs.readFile(dbPath, "utf8");
-  const parsed = JSON.parse(file) as Partial<DatabaseSchema>;
+async function readStore(): Promise<StorageFile> {
+  await ensureStoreFile();
+  const raw = await fs.readFile(DATA_FILE, "utf8");
+  const parsed = JSON.parse(raw) as Partial<StorageFile>;
 
   return {
     workspaces: parsed.workspaces ?? [],
+    digests: parsed.digests ?? [],
     purchases: parsed.purchases ?? [],
-    digests: parsed.digests ?? []
+    slackEvents: parsed.slackEvents ?? [],
   };
 }
 
-async function writeDatabase(database: DatabaseSchema) {
-  const dbPath = await ensureDatabaseFile();
-  await fs.writeFile(dbPath, JSON.stringify(database, null, 2), "utf8");
+async function writeStore(store: StorageFile) {
+  const tempFile = `${DATA_FILE}.tmp`;
+  await fs.writeFile(tempFile, JSON.stringify(store, null, 2), "utf8");
+  await fs.rename(tempFile, DATA_FILE);
 }
 
-export async function upsertWorkspace(
-  workspace: Omit<WorkspaceRecord, "installedAt" | "updatedAt"> &
-    Partial<Pick<WorkspaceRecord, "installedAt" | "updatedAt">>
-) {
-  const database = await readDatabase();
-  const now = new Date().toISOString();
-  const existingIndex = database.workspaces.findIndex(
-    (entry) => entry.teamId === workspace.teamId
-  );
-
-  const normalized: WorkspaceRecord = {
-    ...workspace,
-    installedAt:
-      workspace.installedAt ??
-      database.workspaces[existingIndex]?.installedAt ??
-      now,
-    updatedAt: now
+async function withStoreMutation<T>(mutator: (store: StorageFile) => Promise<T> | T): Promise<T> {
+  const run = async () => {
+    const store = await readStore();
+    const result = await mutator(store);
+    await writeStore(store);
+    return result;
   };
 
-  if (existingIndex >= 0) {
-    database.workspaces[existingIndex] = normalized;
-  } else {
-    database.workspaces.push(normalized);
-  }
-
-  await writeDatabase(database);
-  return normalized;
+  const next = writeQueue.then(run, run);
+  writeQueue = next.then(() => undefined, () => undefined);
+  return next;
 }
 
-export async function getWorkspace(teamId: string) {
-  const database = await readDatabase();
-  return database.workspaces.find((entry) => entry.teamId === teamId) ?? null;
+export async function listWorkspaces(): Promise<SlackWorkspace[]> {
+  const store = await readStore();
+  return store.workspaces.sort((a, b) => b.installedAt.localeCompare(a.installedAt));
 }
 
-export async function listWorkspaces() {
-  const database = await readDatabase();
-  return database.workspaces;
+export async function getWorkspace(teamId: string): Promise<SlackWorkspace | null> {
+  const store = await readStore();
+  return store.workspaces.find((workspace) => workspace.teamId === teamId) ?? null;
 }
 
-export async function upsertPurchase(
-  purchase: Omit<PurchaseRecord, "updatedAt"> &
-    Partial<Pick<PurchaseRecord, "updatedAt">>
-) {
-  const database = await readDatabase();
-  const now = new Date().toISOString();
-  const existingIndex = database.purchases.findIndex(
-    (entry) => entry.teamId === purchase.teamId
-  );
+export async function upsertWorkspace(input: SlackWorkspace): Promise<SlackWorkspace> {
+  return withStoreMutation((store) => {
+    const index = store.workspaces.findIndex((workspace) => workspace.teamId === input.teamId);
+    if (index >= 0) {
+      store.workspaces[index] = {
+        ...store.workspaces[index],
+        ...input,
+      };
+      return store.workspaces[index];
+    }
 
-  const normalized: PurchaseRecord = {
-    ...purchase,
-    updatedAt: purchase.updatedAt ?? now
-  };
-
-  if (existingIndex >= 0) {
-    database.purchases[existingIndex] = normalized;
-  } else {
-    database.purchases.push(normalized);
-  }
-
-  await writeDatabase(database);
-  return normalized;
+    store.workspaces.push(input);
+    return input;
+  });
 }
 
-export async function isWorkspacePaid(teamId: string) {
-  const database = await readDatabase();
-  const purchase = database.purchases.find((entry) => entry.teamId === teamId);
-  return purchase?.status === "active";
+export async function setWorkspaceBillingEmail(teamId: string, email: string) {
+  return withStoreMutation((store) => {
+    const workspace = store.workspaces.find((item) => item.teamId === teamId);
+    if (!workspace) {
+      return null;
+    }
+
+    workspace.billingEmail = email.toLowerCase();
+    return workspace;
+  });
 }
 
-export async function listPaidWorkspaces() {
-  const database = await readDatabase();
-  const activeTeamIds = new Set(
-    database.purchases
-      .filter((entry) => entry.status === "active")
-      .map((entry) => entry.teamId)
-  );
-
-  return database.workspaces.filter((entry) => activeTeamIds.has(entry.teamId));
+export async function addDigest(
+  digest: Omit<DigestRecord, "id" | "createdAt">,
+): Promise<DigestRecord> {
+  return withStoreMutation((store) => {
+    const record: DigestRecord = {
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+      ...digest,
+    };
+    store.digests.push(record);
+    return record;
+  });
 }
 
-export async function saveDigest(
-  digest: Omit<DigestRecord, "createdAt"> & Partial<Pick<DigestRecord, "createdAt">>
-) {
-  const database = await readDatabase();
-  const normalized: DigestRecord = {
-    ...digest,
-    createdAt: digest.createdAt ?? new Date().toISOString()
-  };
-
-  database.digests.unshift(normalized);
-  database.digests = database.digests.slice(0, 250);
-
-  await writeDatabase(database);
-  return normalized;
+export async function hasDigestForTeamDate(teamId: string, date: string): Promise<boolean> {
+  const store = await readStore();
+  return store.digests.some((digest) => digest.teamId === teamId && digest.date === date);
 }
 
-export async function getLatestDigest(teamId: string) {
-  const database = await readDatabase();
-  return database.digests.find((entry) => entry.teamId === teamId) ?? null;
+export async function listDigestsByTeam(teamId: string, limit = 10): Promise<DigestRecord[]> {
+  const store = await readStore();
+
+  return store.digests
+    .filter((digest) => digest.teamId === teamId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+}
+
+export async function addPurchase(input: {
+  email: string;
+  stripeEventId: string;
+  workspaceTeamId?: string;
+}) {
+  return withStoreMutation((store) => {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existing = store.purchases.find(
+      (purchase) =>
+        purchase.stripeEventId === input.stripeEventId ||
+        (purchase.email === normalizedEmail &&
+          purchase.workspaceTeamId === input.workspaceTeamId),
+    );
+
+    if (existing) {
+      return existing;
+    }
+
+    const record: PurchaseRecord = {
+      id: randomUUID(),
+      email: normalizedEmail,
+      stripeEventId: input.stripeEventId,
+      paidAt: new Date().toISOString(),
+      workspaceTeamId: input.workspaceTeamId,
+    };
+
+    store.purchases.push(record);
+    return record;
+  });
+}
+
+export async function hasPaidEmail(email: string): Promise<boolean> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const store = await readStore();
+  return store.purchases.some((purchase) => purchase.email === normalizedEmail);
+}
+
+export async function recordSlackEvent(input: {
+  type: string;
+  teamId?: string;
+  body: Record<string, unknown>;
+}) {
+  return withStoreMutation((store) => {
+    const record: SlackEventRecord = {
+      id: randomUUID(),
+      type: input.type,
+      teamId: input.teamId,
+      body: input.body,
+      createdAt: new Date().toISOString(),
+    };
+
+    store.slackEvents.push(record);
+
+    if (store.slackEvents.length > 500) {
+      store.slackEvents = store.slackEvents.slice(store.slackEvents.length - 500);
+    }
+
+    return record;
+  });
 }
